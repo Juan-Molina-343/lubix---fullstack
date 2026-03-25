@@ -1,20 +1,51 @@
 import React, { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import api from "../services/api";
+import axios from "axios";
 
 const RecoverPassword: React.FC = () => {
   const [email, setEmail] = useState("");
   const [show, setShow] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const navigate = useNavigate();
 
   useEffect(() => {
     setShow(true);
   }, []);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    console.log({ email });
+    setError(null);
 
-    navigate("/verify");
+    // Validate email
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!email.trim() || !emailRegex.test(email)) {
+      setError("Por favor ingresa un correo electrónico válido");
+      return;
+    }
+
+    setLoading(true);
+
+    try {
+      await api.post("/user/forgot-password", { email });
+
+      // Save email for verification
+      localStorage.setItem("email", email);
+
+      // Navigate on success
+      navigate("/verific-code");
+    } catch (err) {
+      if (axios.isAxiosError(err) && err.response) {
+        setError(err.response.data?.detail || "Error al enviar el código");
+      } else if (err instanceof Error) {
+        setError(err.message);
+      } else {
+        setError("Error al enviar el código");
+      }
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -46,17 +77,25 @@ const RecoverPassword: React.FC = () => {
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="w-full rounded-lg bg-gray-700 px-4 py-3 text-white focus:outline-none focus:ring-2 focus:ring-green-400"
+              disabled={loading}
+              className="w-full rounded-lg bg-gray-700 px-4 py-3 text-white focus:outline-none focus:ring-2 focus:ring-green-400 disabled:opacity-50 disabled:cursor-not-allowed"
               placeholder="tu@email.com"
               required
             />
           </div>
 
+          {error && (
+            <div className="bg-red-500 bg-opacity-20 border border-red-500 text-red-400 px-4 py-2 rounded-lg text-sm">
+              {error}
+            </div>
+          )}
+
           <button
             type="submit"
-            className="w-full rounded-lg bg-green-500 py-3 font-semibold text-white hover:bg-green-600 transition-colors"
+            disabled={loading || !email.trim()}
+            className="w-full rounded-lg bg-green-500 py-3 font-semibold text-white hover:bg-green-600 transition-colors disabled:bg-gray-600 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            Enviar código
+            {loading ? "Enviando..." : "Enviar código"}
           </button>
         </form>
 

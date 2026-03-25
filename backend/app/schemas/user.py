@@ -1,28 +1,29 @@
-from pydantic import BaseModel, EmailStr
-from app.models.user import RoleType
+from pydantic import BaseModel
 
-    
 class createUser(BaseModel):
     fullName: str
-    email: EmailStr
+    email: str
     hashed_password: str
-    role: RoleType = RoleType.user
+    role: str   # acepta cualquier texto, por defecto tu frontend manda "Usuario"
     tell: str
     isActive: bool = True
     verified: bool = False
 
-class verifyEmail(BaseModel):
-    email: EmailStr
-    code: str
-
 class userLogin(BaseModel):
-    email: EmailStr
+    email: str
     password: str
 
+class verifyEmail(BaseModel):
+    email: str
+    code: str
+
 class forgotPassword(BaseModel):
-    email: EmailStr
+    email: str
 
 class ResetPassword(BaseModel):
-    email: EmailStr
+    email: str
     code: str
     new_password: str
+
+class resendCode(BaseModel):
+    email: str

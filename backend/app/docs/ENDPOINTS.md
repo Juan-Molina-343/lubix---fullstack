@@ -14,6 +14,14 @@ POST user/register
   "tell": "",
   "hashed_password": ""
 }
+
+--verificar correo
+POST user/verify-email
+{
+  "email": "",
+  "code": ""
+}
+
 -- login 
 POST user/login
 {

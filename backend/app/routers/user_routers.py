@@ -1,63 +1,59 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Header
 from sqlalchemy.orm import Session
+from typing import Optional
+from pydantic import BaseModel
 from app.schemas.user import createUser, userLogin, forgotPassword, ResetPassword, verifyEmail
 from app.models.user import Users
 from app.database.connection import get_db
-from app.utils.jwt import create_token
-from app.utils.security import hash_password, verify_password
+from app.utils.jwt import create_token, verify_token
+from app.utils.security import hash_password, verify_password, pwd_context
 from app.utils.codes import create_code_and_send_code, verify_code
-from app.utils.security import pwd_context
 
 router = APIRouter(
-    prefix=("/user"),
+    prefix="/user",
     tags=["User"]
 )
 
 @router.post("/register")
-def registerUser(user: createUser ,database: Session = Depends(get_db)):
+def registerUser(user: createUser, database: Session = Depends(get_db)):
     exists_user = database.query(Users).filter(Users.email == user.email).first()
     if exists_user:
         raise HTTPException(status_code=409, detail="usuario esta registrado...")
     hashed_password = hash_password(user.hashed_password)
     registerUser = Users(
-        fullName = user.fullName,
-        email = user.email,
-        hashed_password = hashed_password,
-        role = user.role,
-        tell = user.tell,
-        isActive = user.isActive,
-        verified = user.verified
+        fullName=user.fullName,
+        email=user.email,
+        hashed_password=hashed_password,
+        role=user.role,
+        tell=user.tell,
+        isActive=user.isActive,
+        verified=user.verified
     )
-    
     database.add(registerUser)
     database.commit()
     database.refresh(registerUser)
     confirm_id_user = database.query(Users).filter(Users.email == user.email).first()
     create_code_and_send_code(database, confirm_id_user.id, email=user.email, code_type="verifyEmail")
     return {
-        "message": "Usuario registrado correctamente, porfavor verifica tu correo electrónico con el código de verificación enviado", 
+        "message": "Usuario registrado correctamente, porfavor verifica tu correo electrónico con el código de verificación enviado",
         "user": registerUser,
         "code": "Se ha enviado un codigo para verificar la cuenta registrada"
-        }
+    }
 
 @router.post("/verify-email")
 def verify_email(code: verifyEmail, database: Session = Depends(get_db)):
     user = database.query(Users).filter(Users.email == code.email).first()
     if not user:
         raise HTTPException(status_code=400, detail="Correo incorrecto")
-    
     if not verify_code(database, user.id, code.code, code_type="verifyEmail"):
         code = create_code_and_send_code(database, user.id, user.email, code_type="verifyEmail")
         return {
             "message": "Código de verificación incorrecto o expirado. Se ha enviado un nuevo código a tu correo electrónico.",
             "code": code
         }
-    
     user.verified = True
     database.commit()
-    return {
-        "message": "Correo electrónico verificado correctamente"
-    }
+    return {"message": "Correo electrónico verificado correctamente"}
 
 @router.post("/login")
 def singIn(user: userLogin, database: Session = Depends(get_db)):
@@ -68,43 +64,85 @@ def singIn(user: userLogin, database: Session = Depends(get_db)):
         raise HTTPException(status_code=401, detail="contraseña incorrecta")
     if not search_user.verified:
         raise HTTPException(status_code=401, detail="Correo electrónico no verificado")
-    
-    token = create_token({
-        "sub": str(search_user.id)
-    })
-
+    token = create_token({"sub": str(search_user.id)})
     return {
         "message": "Inicio de sesion correctamente",
         "acceso_token": token,
         "token_type": "bearer",
         "name": search_user.fullName,
         "email": search_user.email
-        }
+    }
+
+@router.get("/verify-token")
+def verify_user_token(authorization: Optional[str] = Header(None)):
+    if not authorization:
+        raise HTTPException(status_code=401, detail="Token no proporcionado")
+    try:
+        scheme, token = authorization.split()
+        if scheme.lower() != "bearer":
+            raise HTTPException(status_code=401, detail="Esquema de autorización inválido")
+    except ValueError:
+        raise HTTPException(status_code=401, detail="Formato de autorización inválido")
+    payload = verify_token(token)
+    if not payload:
+        raise HTTPException(status_code=401, detail="Token inválido o expirado")
+    return {"message": "Token válido", "user_id": payload.get("sub")}
+
+@router.get("/me")
+def get_current_user(authorization: str = Header(None), database: Session = Depends(get_db)):
+    if not authorization:
+        raise HTTPException(status_code=401, detail="Token no proporcionado")
+    try:
+        scheme, token = authorization.split()
+        if scheme.lower() != "bearer":
+            raise HTTPException(status_code=401, detail="Esquema de autorización inválido")
+    except ValueError:
+        raise HTTPException(status_code=401, detail="Formato de autorización inválido")
+    payload = verify_token(token)
+    if not payload:
+        raise HTTPException(status_code=401, detail="Token inválido o expirado")
+    user_id = payload.get("sub")
+    user = database.query(Users).filter(Users.id == user_id).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="Usuario no encontrado")
+    return {
+        "id": user.id,
+        "email": user.email,
+        "fullName": user.fullName,
+        "role": user.role,
+        "tel": user.tell,
+        "verified": user.verified,
+        "isActive": user.isActive
+    }
 
 @router.post("/forgot-password")
 def forgot_password(data: forgotPassword, database: Session = Depends(get_db)):
     user = database.query(Users).filter(Users.email == data.email).first()
     if not user:
         raise HTTPException(status_code=400, detail="Correo incorrecto")
-    create_code_and_send_code(database, user.id, user.email ,code_type="resetPassword")
-    return {
-        "message": "Se ha enviado un código de verificación a tu correo electrónico para restablecer tu contraseña.",
-    }
+    create_code_and_send_code(database, user.id, user.email, code_type="resetPassword")
+    return {"message": "Se ha enviado un código de verificación a tu correo electrónico para restablecer tu contraseña."}
 
 @router.post("/reset-password")
 def reset_password(data: ResetPassword, database: Session = Depends(get_db)):
     user = database.query(Users).filter(Users.email == data.email).first()
     if not user:
         raise HTTPException(status_code=400, detail="Correo incorrecto")
-    
     if not verify_code(database, user.id, data.code, code_type="resetPassword"):
-        code =  create_code_and_send_code(database, user.id, user.email, code_type="resetPassword")
-        return {
-            "message": "Código de verificación incorrecto o expirado. Se ha enviado un nuevo código a tu correo electrónico.",
-        }
-    
+        create_code_and_send_code(database, user.id, user.email, code_type="resetPassword")
+        return {"message": "Código de verificación incorrecto o expirado. Se ha enviado un nuevo código a tu correo electrónico."}
     user.hashed_password = pwd_context.hash(data.new_password)
     database.commit()
-    return {
-        "message": "Contraseña restablecida correctamente"
-    }
+    return {"message": "Contraseña restablecida correctamente"}
+
+# Resend code schema y endpoint
+class ResendRequest(BaseModel):
+    email: str
+
+@router.post("/resend-code")
+def resend_code(request: ResendRequest, database: Session = Depends(get_db)):
+    user = database.query(Users).filter(Users.email == request.email).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="Usuario no encontrado")
+    create_code_and_send_code(database, user.id, email=user.email, code_type="verifyEmail")
+    return {"message": "Se ha reenviado un nuevo código de verificación a tu correo electrónico."}

@@ -21,6 +21,14 @@ DROO TABLE users;
 
 python -m venv venv
 venv\Scripts\activate   # Windows
+
+
+6 despues de que funcione
+a los ENDPOINTS le añadi el de verificar correo que faltava pero lo sque del fast api.
+
+//////////////// EL BACKEND ESTA COMPLETAMENTE OPERATIVO ///////////////////////
+
+
 - 
 
 

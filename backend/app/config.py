@@ -3,10 +3,10 @@ import os
 load_dotenv()
 
 class config():
-    URL_DATABASE = os.getenv("URL_DATABASE")
-    SECRET_KEY = os.getenv("SECRET_KEY")
-    ALGORITHM = os.getenv("ALGORITHM")
-    ACCESS_TOKEN_EXPIRE_MINUTES = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES"))
-    GMAIL_USERNAME = os.getenv("GMAIL_USERNAME")
-    GMAIL_APP_PASSWORD = os.getenv("GMAIL_APP_PASSWORD")
+    URL_DATABASE = "postgresql://zerit:1234@localhost:5432/lubix"
+    SECRET_KEY= "super_clave_secreta"
+    ALGORITHM= "HS256"
+    ACCESS_TOKEN_EXPIRE_MINUTES=30
+    GMAIL_USERNAME = "lubixcompany@gmail.com"
+    GMAIL_APP_PASSWORD = "kvaw pbml jaai idtz"
 config = config()

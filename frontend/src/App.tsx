@@ -1,23 +1,45 @@
 
-import { Routes, Route } from "react-router-dom";
+// frontend/src/App.tsx
+import React from "react";
+import { BrowserRouter as Router, Routes, Route } from "react-router-dom";
+import Home from "./pages/Home";
 import Login from "./pages/login";
 import Register from "./pages/registrer";
-import RecoverPassword from "./pages/reset-password";
-import VerificationCode from "./pages/verific-code";
+import ResetPassword from "./pages/reset-password";
+import VerificationCode from "./pages/verific-code"; // asegúrate que el archivo exista
 import NewPassword from "./pages/new-password";
-import Home from "./pages/Home"; 
+import Dashboard from "./pages/dashboard";
+import PrivateRoute from "./components/PrivateRoute";
 
-function App() {
+const App: React.FC = () => {
   return (
-    <Routes>
-      <Route path="/" element={<Home />} />
-      <Route path="/login" element={<Login />} />
-      <Route path="/register" element={<Register />} />
-      <Route path="/recover" element={<RecoverPassword />} />
-      <Route path="/verify" element={<VerificationCode />} />
-      <Route path="/new-password" element={<NewPassword />} />
-    </Routes>
+    <Router>
+      <Routes>
+        {/* Página principal */}
+        <Route path="/" element={<Home />} />
+
+        {/* Rutas públicas */}
+        <Route path="/login" element={<Login />} />
+        <Route path="/register" element={<Register />} />
+        <Route path="/recover" element={<ResetPassword />} />
+        <Route path="/verific-code" element={<VerificationCode />} /> {/* aquí corregido */}
+        <Route path="/new-password" element={<NewPassword />} />
+
+        {/* Ruta protegida */}
+        <Route
+          path="/dashboard"
+          element={
+            <PrivateRoute>
+              <Dashboard />
+            </PrivateRoute>
+          }
+        />
+
+        {/* Redirigir a Home por defecto */}
+        <Route path="*" element={<Home />} />
+      </Routes>
+    </Router>
   );
-}
+};
 
 export default App;

@@ -6,6 +6,7 @@ from app.config import config
 GMAIL_USERNAME = config.GMAIL_USERNAME
 GMAIL_PASSWORD = config.GMAIL_APP_PASSWORD
 
+
 def send_email(to_email: str, subject: str, body: str):
     msg = MIMEMultipart()
     msg['From'] = GMAIL_USERNAME
@@ -21,17 +22,14 @@ def send_email(to_email: str, subject: str, body: str):
         server.send_message(msg)
         server.quit()
         print("Correo enviado exitosamente")
+        return True   # 👈 ahora devuelve éxito
     except Exception as e:
         print(f"Error al enviar correo: {e}")
-
-
+        return False  # 👈 devuelve fallo
 
 def send_code_email(to_email: str, code: str):
     subject = "Código de verificación"
     body = f"Tu código de verificación es: {code}"
-    exit_code = send_email(to_email, subject, body)
-    if exit_code:
+    if send_email(to_email, subject, body):
         return code
     return None
-
-
